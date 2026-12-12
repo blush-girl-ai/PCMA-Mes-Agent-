@@ -69,7 +69,8 @@ DEFAULTS = {
     "mqtt_topic_fmt": "mes/device/{}/data",
     "influx_url": "http://localhost:8086",
     "influx_org": "mes", "influx_bucket": "mes_metrics",
-    "mysql_host": "127.0.0.1", "mysql_port": 3306,
+    "mysql_host": os.getenv("MYSQL_HOST", "127.0.0.1"),
+    "mysql_port": int(os.getenv("MYSQL_HOST_PORT", "3306")),  # 与 compose 的宿主映射端口一致（.env: MYSQL_HOST_PORT）
     "mysql_user": "root", "mysql_db": "mes_db",
 }
 
