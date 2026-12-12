@@ -1,0 +1,9 @@
+# 构建产物和 IDE
+**/target/
+**/.idea/
+**/*.iml
+
+# 本地临时导出
+virtual-path-mes/.tmp_aiarch/
+virtual-path-mes/al_tmp.json
+virtual-path-mes/dev_tmp.json
