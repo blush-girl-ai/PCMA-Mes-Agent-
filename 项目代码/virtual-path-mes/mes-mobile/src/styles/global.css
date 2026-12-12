@@ -1,0 +1,34 @@
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: #f7f8fa;
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica,
+    Segoe UI, Arial, Roboto, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft Yahei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding-bottom: 66px; /* 底部 Tabbar 高度占位 */
+}
+
+.page--plain {
+  padding-bottom: 16px;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #323233;
+  margin: 14px 16px 8px;
+}
+
+.muted {
+  color: #969799;
+  font-size: 12px;
+}
