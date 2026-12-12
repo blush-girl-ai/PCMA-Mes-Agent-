@@ -1,0 +1,147 @@
+{
+  "schema": "agent-load/v1",
+  "timestamp": "2026-12-12T08:58:57",
+  "mode": "dry-run",
+  "config": {
+    "base_url": "http://localhost:8087",
+    "endpoint": "/api/v1/agent/stream",
+    "login_base": "http://localhost:9090",
+    "user": "admin",
+    "concurrency": 2,
+    "total": 4,
+    "read_timeout": 180.0,
+    "request_timeout": 600.0,
+    "questions": [
+      "回流焊峰值温度范围是多少？",
+      "波峰焊助焊剂比重点检频次和标准值是什么？",
+      "贴片线抛料率偏高应该怎么排查处理？",
+      "锡珠缺陷的验收判定标准是什么？",
+      "波峰焊锡炉温度设定范围是多少？",
+      "工单开工前齐套检查包含哪些内容？",
+      "关键工序过程能力指数 CpK 要求是多少？",
+      "立碑缺陷的产生原因和处理方法是什么？",
+      "今天SMT产线的生产情况和良率怎么样？",
+      "回流焊炉超温报警应该怎么处理？"
+    ]
+  },
+  "wall_duration_s": 5.06,
+  "rps": 0.791,
+  "counts": {
+    "total": 4,
+    "success": 4,
+    "degraded": 0,
+    "failed": 0
+  },
+  "latency_s": {
+    "first_packet_p50": 0.525,
+    "first_packet_p95": 2.856,
+    "first_packet_samples": 4,
+    "first_byte_p50": 0.525,
+    "first_byte_p95": 2.856,
+    "full_p50": 3.109,
+    "full_p95": 4.03,
+    "full_p99": 4.03,
+    "full_samples": 4,
+    "note": "首包=event: 行到达"
+  },
+  "http_status_codes": {
+    "200": 4
+  },
+  "fail_reasons": {},
+  "sse_events_seen": [
+    "agent_result",
+    "agent_start",
+    "agent_step",
+    "dispatch",
+    "done",
+    "report",
+    "supervisor",
+    "tool_call",
+    "tool_result"
+  ],
+  "records": [
+    {
+      "idx": 0,
+      "question": "回流焊峰值温度范围是多少？",
+      "outcome": "success",
+      "detail": "",
+      "status_code": 200,
+      "first_byte_s": 0.525,
+      "first_event_s": 0.525,
+      "total_s": 3.109,
+      "events": [
+        "agent_start",
+        "supervisor",
+        "dispatch",
+        "agent_step",
+        "tool_call",
+        "tool_result",
+        "agent_result",
+        "report",
+        "done"
+      ],
+      "n_events": 13
+    },
+    {
+      "idx": 1,
+      "question": "波峰焊助焊剂比重点检频次和标准值是什么？",
+      "outcome": "success",
+      "detail": "",
+      "status_code": 200,
+      "first_byte_s": 0.253,
+      "first_event_s": 0.253,
+      "total_s": 2.795,
+      "events": [
+        "agent_start",
+        "supervisor",
+        "dispatch",
+        "agent_step",
+        "tool_call",
+        "tool_result",
+        "agent_result",
+        "report",
+        "done"
+      ],
+      "n_events": 16
+    },
+    {
+      "idx": 2,
+      "question": "贴片线抛料率偏高应该怎么排查处理？",
+      "outcome": "success",
+      "detail": "",
+      "status_code": 200,
+      "first_byte_s": 2.807,
+      "first_event_s": 2.807,
+      "total_s": 3.476,
+      "events": [
+        "agent_start",
+        "supervisor",
+        "report",
+        "done"
+      ],
+      "n_events": 4
+    },
+    {
+      "idx": 3,
+      "question": "锡珠缺陷的验收判定标准是什么？",
+      "outcome": "success",
+      "detail": "",
+      "status_code": 200,
+      "first_byte_s": 2.856,
+      "first_event_s": 2.856,
+      "total_s": 4.03,
+      "events": [
+        "agent_start",
+        "supervisor",
+        "dispatch",
+        "agent_step",
+        "tool_call",
+        "tool_result",
+        "agent_result",
+        "report",
+        "done"
+      ],
+      "n_events": 16
+    }
+  ]
+}

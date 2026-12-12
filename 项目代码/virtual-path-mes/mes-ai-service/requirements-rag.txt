@@ -1,0 +1,18 @@
+# RAG 精排/嵌入升级依赖（bge-m3 稠密+稀疏 / BGE-Reranker-v2-m3 精排，CPU 推理）
+#
+# 与 requirements.txt 分开维护：基础链路（TF-IDF + 哈希向量）不依赖 torch，
+# 只有启用 RAG_EMBEDDING_BACKEND=bgem3 / RAG_RERANK_BACKEND=bge 时才需要本文件。
+#
+# 安装（Windows，清华源）：
+#   .venv/Scripts/pip.exe install -r requirements-rag.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+# 模型权重（约 4.5GB，走 hf-mirror）：
+#   HF_ENDPOINT=https://hf-mirror.com huggingface-cli download BAAI/bge-m3 --local-dir data/models/bge-m3
+#   HF_ENDPOINT=https://hf-mirror.com huggingface-cli download BAAI/bge-reranker-v2-m3 --local-dir data/models/bge-reranker-v2-m3
+# 权重目录由 env BGE_M3_MODEL_DIR / BGE_RERANKER_MODEL_DIR 指定；缺失时自动退回基础链路。
+
+torch>=2.2
+FlagEmbedding==1.3.5
+# FlagEmbedding 1.3.5 与 transformers 5.x 不兼容（is_torch_fx_available 移除），钉住上限
+transformers<5
+datasets<4
+huggingface-hub<1.0
