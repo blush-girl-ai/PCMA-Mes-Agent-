@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1b2a"/>
+      <stop offset="1" stop-color="#08131f"/>
+    </linearGradient>
+    <linearGradient id="traceGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="traceGrad2" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#0891b2"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 深蓝底 圆角方形 -->
+  <rect x="2" y="2" width="124" height="124" rx="28" fill="url(#bgGrad)" stroke="#1e3348" stroke-width="2"/>
+
+  <!-- 背景网格（PCB 基板纹理） -->
+  <g stroke="#16283a" stroke-width="1">
+    <path d="M2 34h124M2 64h124M2 94h124M34 2v124M64 2v124M94 2v124" opacity="0.55"/>
+  </g>
+
+  <!-- 角落辅助走线 + 过孔 -->
+  <g fill="none" stroke="url(#traceGrad2)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.9">
+    <path d="M18 40 L18 26 Q18 20 24 20 L38 20"/>
+    <path d="M110 88 L110 102 Q110 108 104 108 L90 108"/>
+  </g>
+  <g fill="#0d1b2a" stroke="#38bdf8" stroke-width="3">
+    <circle cx="18" cy="44" r="4.5"/>
+    <circle cx="42" cy="20" r="4.5"/>
+    <circle cx="110" cy="84" r="4.5"/>
+    <circle cx="86" cy="108" r="4.5"/>
+  </g>
+
+  <!-- 字母 H：青色 PCB 走线 -->
+  <g fill="none" stroke="url(#traceGrad)" stroke-width="11" stroke-linecap="round">
+    <path d="M44 36 V92"/>
+    <path d="M84 36 V92"/>
+    <path d="M44 64 H84"/>
+  </g>
+
+  <!-- H 走线端点焊盘 -->
+  <g fill="#0d1b2a" stroke="#22d3ee" stroke-width="4">
+    <circle cx="44" cy="32" r="7"/>
+    <circle cx="44" cy="96" r="7"/>
+    <circle cx="84" cy="32" r="7"/>
+    <circle cx="84" cy="96" r="7"/>
+  </g>
+  <g fill="#22d3ee">
+    <circle cx="44" cy="32" r="2.6"/>
+    <circle cx="44" cy="96" r="2.6"/>
+    <circle cx="84" cy="32" r="2.6"/>
+    <circle cx="84" cy="96" r="2.6"/>
+  </g>
+
+  <!-- 中点分支走线（芯片引脚意象） -->
+  <g fill="none" stroke="#06b6d4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M44 50 L30 50 L24 44"/>
+    <path d="M84 78 L98 78 L104 84"/>
+  </g>
+  <circle cx="22" cy="42" r="3.4" fill="#22d3ee"/>
+  <circle cx="106" cy="86" r="3.4" fill="#22d3ee"/>
+</svg>
