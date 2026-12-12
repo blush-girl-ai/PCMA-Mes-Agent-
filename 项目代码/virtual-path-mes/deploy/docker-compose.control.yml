@@ -1,0 +1,637 @@
+# ============================================================
+# Virtual Path MES · 控制层（全容器化编排）
+#
+# 定位：面向 Docker Desktop（Windows）的单一编排入口。
+# 不改动仓库既有的 docker-compose.yml / .dev.yml / .prod.yml / .minimal.yml，
+# 新旧两套并存，随时可切回旧入口。
+#
+# 统一入口（推荐）：deploy/control.ps1 up
+# 原生 compose ：docker compose --env-file .env -f deploy/docker-compose.control.yml up -d
+#
+# 分层：
+#   基础设施层  mysql / redis / kafka / emqx / influxdb
+#                （emqx / influxdb 在 telemetry profile，缺失时看板降级但不影响启动）
+#   向量库层    etcd / minio / milvus      （知识库 RAG，AI 服务连不上自动退 Milvus Lite）
+#   应用层      mes-auth / mes-workorder / mes-process / mes-quality / mes-dashboard
+#                mes-gateway / mes-ai-service / mes-frontend
+#   扩展层      mes-vision-service         （vision profile，默认不启动）
+#
+# 数据卷沿用 Docker Desktop 中已存在的 virtual-path-mes_* 卷，历史数据不丢。
+# ============================================================
+name: virtual-path-mes
+
+# ---------- 公共环境变量（6 个 Java 服务共用）----------
+x-java-env: &java-env
+  SPRING_PROFILES_ACTIVE: docker
+  MYSQL_HOST: mysql
+  MYSQL_PORT: "3306"
+  MYSQL_USERNAME: root
+  MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123455}
+  MYSQL_DATABASE: mes_db
+  # 与 application.yml 的 ${REDIS_HOST:localhost} 对应（勿用 SPRING_REDIS_HOST）
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  # 网关 / 各服务共用同一密钥，缺失直接失败而不是用弱默认值
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 未配置，请先执行 deploy/control.ps1 init-env}
+
+services:
+  # ==========================================================
+  # 基础设施层
+  # ==========================================================
+  mysql:
+    image: mysql:8.0.39
+    container_name: mes-mysql
+    restart: always
+    command:
+      # 注意：不要加 --default-auth-plugin=mysql_native_password，
+      # MySQL 8.0.39 已移除该参数（unknown variable → 容器反复重启）；
+      # 8.0.x 的默认认证插件本就是 mysql_native_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123455}
+      MYSQL_DATABASE: mes_db
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-123455}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    networks:
+      - mes-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: mes-redis
+    restart: always
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - mes-network
+
+  kafka:
+    # Kafka 3.9 · KRaft 单节点（内置控制器，不再需要 ZooKeeper）。
+    #
+    # 镜像来源：confluentinc/cp-kafka 与 apache/kafka 官方镜像在本机所有可用镜像站
+    #   （docker.m.daocloud.io 403/401、docker.1panel.live 超时、hub.rat.dev 超时）都拉不动，
+    #   大镜像层下载会停滞 15~25 分钟。
+    #   改为「本地已有的 openjdk:17-jdk-slim + Apache 官方二进制包」自建镜像，
+    #   官方包从华为云镜像下载（实测 1.8 MB/s）并校验过 SHA512。
+    #   构建：docker build -t virtual-path-mes/kafka:3.9.0 -f deploy/docker/kafka/Dockerfile deploy/docker/kafka
+    #
+    # 监听器分工（见 deploy/docker/kafka/entrypoint.sh）：
+    #   容器内客户端 → kafka:9092      （看板 KAFKA_BOOTSTRAP_SERVERS 用这个）
+    #   宿主机客户端 → localhost:9094  （ports 把宿主机 9094 转到容器 EXTERNAL 监听 9094，
+    #                                   advertised 写 localhost:9094，宿主机才能正常握手）
+    # 宿主机端口用 ${KAFKA_HOST_PORT:-9094}：9092 常年是 Milvus 控制台的口径，
+    # 本机已被另一个 Milvus 容器占用，避开它避免启动失败。
+    image: virtual-path-mes/kafka:3.9.0
+    container_name: mes-kafka
+    restart: always
+    init: true
+    ports:
+      - "${KAFKA_HOST_PORT:-9094}:9094"
+    environment:
+      TZ: Asia/Shanghai
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
+      KAFKA_NODE_ID: "1"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,EXTERNAL://0.0.0.0:9094,CONTROLLER://0.0.0.0:9093,INTERNAL://0.0.0.0:19092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_HOST_PORT:-9094},INTERNAL://kafka:19092,CONTROLLER://kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      # 必须写 127.0.0.1：容器内 localhost 先解析 ::1，IPv4-only 监听会直接 refused
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server 127.0.0.1:9092 --list >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    networks:
+      - mes-network
+
+  emqx:
+    profiles: ["telemetry"]
+    image: emqx/emqx:5.8.3
+    container_name: mes-emqx
+    restart: always
+    ports:
+      - "1883:1883"      # MQTT
+      - "18083:18083"    # Dashboard 控制台
+    environment:
+      EMQX_NODE_NAME: mes-emqx@127.0.0.1
+      EMQX_DASHBOARD__DEFAULT_PASSWORD: ${EMQX_DEFAULT_PASSWORD:-public}
+    healthcheck:
+      # EMQX 5.8.3 的 `emqx ctl status` 输出为 "is started"（不是 "is running"）
+      test: ["CMD-SHELL", "emqx ctl status | grep -q 'is started'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - mes-network
+
+  influxdb:
+    profiles: ["telemetry"]
+    image: influxdb:2.7-alpine
+    container_name: mes-influxdb
+    restart: always
+    ports:
+      - "8086:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      # InfluxDB 2.x 要求密码 8-72 位，过短会导致 setup 失败并反复重启
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUXDB_ADMIN_PASSWORD:-mes-influx-123455}
+      DOCKER_INFLUXDB_INIT_ORG: mes
+      DOCKER_INFLUXDB_INIT_BUCKET: mes_metrics
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUXDB_TOKEN:-mes-dev-only-influx-token-change-me}
+    healthcheck:
+      test: ["CMD-SHELL", "influx ping >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+    networks:
+      - mes-network
+
+  # ==========================================================
+  # 向量库层（知识库 RAG）
+  # ==========================================================
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    container_name: mes-milvus-etcd
+    restart: unless-stopped
+    environment:
+      ETCD_AUTO_COMPACTION_MODE: revision
+      ETCD_AUTO_COMPACTION_RETENTION: "1000"
+      ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+      ETCD_SNAPSHOT_COUNT: "50000"
+    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    volumes:
+      - milvus-etcd-data:/etcd
+    ports:
+      - "2379:2379"
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - mes-network
+
+  minio:
+    image: quay.io/minio/minio:RELEASE.2025-06-13T11-33-47Z
+    container_name: mes-milvus-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    command: minio server /minio_data --console-address ":9001"
+    volumes:
+      - milvus-minio-data:/minio_data
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # Web 控制台
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - mes-network
+
+  milvus:
+    # 本机 Docker Desktop 已缓存 v2.4.4，直接用；pymilvus 2.5.4 客户端向下兼容 2.4 服务端。
+    # 需要与仓库一致的 v2.5.4 时：deploy/pull-images.ps1 拉取后改回该 tag。
+    image: milvusdb/milvus:v2.4.4
+    container_name: mes-milvus
+    restart: unless-stopped
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+    volumes:
+      - milvus-data:/var/lib/milvus
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 90s
+    depends_on:
+      etcd:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - mes-network
+
+  # ==========================================================
+  # 向量库层 · PostgreSQL（AI 会话与 LangGraph 检查点持久化）
+  #   与业务 MySQL 分离：AI 状态数据独立库，避免检查点高频写
+  #   影响业务库；langgraph 官方 checkpointer 生态以 PG 为一等公民
+  # ==========================================================
+  postgres:
+    image: postgres:16
+    container_name: mes-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mes_agent}
+      POSTGRES_USER: ${POSTGRES_USER:-mes}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mes} -d ${POSTGRES_DB:-mes_agent}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - mes-network
+
+  # ==========================================================
+  # 应用层
+  # ==========================================================
+  mes-auth:
+    build:
+      context: ../mes-auth
+      dockerfile: Dockerfile
+    image: virtual-path-mes/mes-auth:1.0.0
+    container_name: mes-auth
+    restart: always
+    ports:
+      - "8081:8081"
+    environment:
+      <<: *java-env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - mes-network
+
+  mes-workorder:
+    build:
+      context: ../mes-workorder
+      dockerfile: Dockerfile
+    image: virtual-path-mes/mes-workorder:1.0.0
+    container_name: mes-workorder
+    restart: always
+    ports:
+      - "8082:8082"
+    environment:
+      <<: *java-env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - mes-network
+
+  mes-process:
+    build:
+      context: ../mes-process
+      dockerfile: Dockerfile
+    image: virtual-path-mes/mes-process:1.0.0
+    container_name: mes-process
+    restart: always
+    ports:
+      - "8083:8083"
+    environment:
+      <<: *java-env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - mes-network
+
+  mes-quality:
+    build:
+      context: ../mes-quality
+      dockerfile: Dockerfile
+    image: virtual-path-mes/mes-quality:1.0.0
+    container_name: mes-quality
+    restart: always
+    ports:
+      - "8084:8084"
+    environment:
+      <<: *java-env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - mes-network
+
+  mes-dashboard:
+    build:
+      context: ../mes-dashboard
+      dockerfile: Dockerfile
+    image: virtual-path-mes/mes-dashboard:1.0.0
+    container_name: mes-dashboard
+    restart: always
+    ports:
+      - "8085:8085"
+    environment:
+      <<: *java-env
+      # 与 application.yml 的 ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092} 对应
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # Kafka 监听容器启动失败会中断 Spring 上下文（No resolvable bootstrap urls）。
+      # 控制层已把 kafka 纳入核心栈（本地自建镜像），默认开启；
+      # 只有在确实不部署 Kafka 时才需要显式置为 false。
+      SPRING_KAFKA_LISTENER_AUTO_STARTUP: ${KAFKA_LISTENER_AUTO_STARTUP:-true}
+      INFLUXDB_URL: http://influxdb:8086
+      INFLUXDB_TOKEN: ${INFLUXDB_TOKEN:-mes-dev-only-influx-token-change-me}
+      INFLUXDB_ORG: mes
+      INFLUXDB_BUCKET: mes_metrics
+      # MQTT 设备下行指令：容器内不能是 localhost，走 emqx 服务名
+      MQTT_HOST: emqx
+      MQTT_PORT: "1883"
+      MQTT_USERNAME: admin
+      MQTT_PASSWORD: ${EMQX_DEFAULT_PASSWORD:-public}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - mes-network
+
+  mes-gateway:
+    build:
+      context: ../mes-gateway
+      dockerfile: Dockerfile
+    image: virtual-path-mes/mes-gateway:1.0.0
+    container_name: mes-gateway
+    restart: always
+    ports:
+      - "9090:9090"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      MES_AUTH_URI: http://mes-auth:8081
+      MES_WORKORDER_URI: http://mes-workorder:8082
+      MES_PROCESS_URI: http://mes-process:8083
+      MES_QUALITY_URI: http://mes-quality:8084
+      MES_DASHBOARD_URI: http://mes-dashboard:8085
+      MES_DASHBOARD_WS_URI: ws://mes-dashboard:8085
+      MES_AI_URI: http://mes-ai-service:8087
+      MES_VISION_URI: http://mes-vision-service:8088
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 未配置，请先执行 deploy/control.ps1 init-env}
+    depends_on:
+      mes-auth:
+        condition: service_healthy
+    networks:
+      - mes-network
+
+  # ==========================================================
+  # 应用层 · AI 服务（LangGraph 多 Agent）
+  # ==========================================================
+  mes-ai-service:
+    build:
+      # 控制层 Dockerfile：与仓库版一致，仅末尾追加 libgomp1（OpenMP 运行时）
+      context: ../mes-ai-service
+      dockerfile: ../deploy/docker/ai.Dockerfile
+      args:
+        PIP_INDEX: ${PIP_INDEX:-https://pypi.tuna.tsinghua.edu.cn/simple}
+    image: virtual-path-mes/mes-ai-service:1.0.0
+    container_name: mes-ai-service
+    restart: always
+    ports:
+      - "8087:8087"
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USERNAME: root
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123455}
+      MYSQL_DATABASE: mes_db
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 未配置，请先执行 deploy/control.ps1 init-env}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      # 通义千问 Qwen-Max（DashScope OpenAI 兼容模式）——简历口径的默认模型；
+      # key 缺失时 llm_service 自动回退 DeepSeek，再缺失则规则兜底
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-dashscope}
+      LLM_MODEL: ${LLM_MODEL:-qwen-max}
+      # LangGraph 检查点/会话记忆持久化：postgres（默认）→ mysql → memory 三级降级
+      CHECKPOINT_BACKEND: ${CHECKPOINT_BACKEND:-postgres}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-mes}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # bge-m3 稠密+稀疏 / BGE-Reranker 精排（本地权重，CPU 推理；缺权重自动退回哈希+TF-IDF）
+      RAG_EMBEDDING_BACKEND: ${RAG_EMBEDDING_BACKEND:-bgem3}
+      RAG_RERANK_BACKEND: ${RAG_RERANK_BACKEND:-bge}
+      BGE_M3_MODEL_DIR: /app/models/bge-m3
+      BGE_RERANKER_MODEL_DIR: /app/models/bge-reranker-v2-m3
+      MILVUS_URI: http://milvus:19530
+      # InfluxDB 时序（query_iot_timeseries 工具读 device_telemetry，与 Java TelemetryService 同 bucket）
+      INFLUXDB_URL: http://influxdb:8086
+      INFLUXDB_TOKEN: ${INFLUXDB_TOKEN:-}
+      INFLUXDB_ORG: mes
+      INFLUXDB_BUCKET: mes_metrics
+      KB_DATA_DIR: /app/data
+      # Agent 工具的后端服务地址：容器内不能用 localhost，必须走服务名
+      MES_BASE_URL: http://mes-dashboard:8085
+      AUTH_BASE_URL: http://mes-auth:8081
+      WORKORDER_BASE_URL: http://mes-workorder:8082
+      PROCESS_BASE_URL: http://mes-process:8083
+      QUALITY_BASE_URL: http://mes-quality:8084
+      TOOL_HTTP_TIMEOUT: "8.0"
+      AGENT_MULTI_AGENT: "true"
+      TZ: Asia/Shanghai
+    volumes:
+      - ../data/knowledge:/app/data
+      - ../data/models:/app/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8087/api/v1/health', timeout=3)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      milvus:
+        condition: service_healthy
+    networks:
+      - mes-network
+
+  # ==========================================================
+  # 应用层 · 前端（nginx 托管静态资源 + 反向代理）
+  # ==========================================================
+  mes-frontend:
+    build:
+      context: ../mes-frontend
+      dockerfile: Dockerfile
+      args:
+        # 相对路径：与 axios baseURL(/api) 拼接为 /api/ai/**、/api/vision/**
+        VITE_API_BASE_URL: /api
+        VITE_AI_SERVICE_URL: /ai
+        VITE_VISION_SERVICE_URL: /vision
+        # 开启 SSE 流式 AI 对话
+        VITE_AGENT_STREAM: "true"
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+    image: virtual-path-mes/mes-frontend:1.0.0
+    container_name: mes-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    healthcheck:
+      # 用 127.0.0.1 而非 localhost：容器内 localhost 先解析到 ::1，
+      # 而 nginx 只监听 IPv4 0.0.0.0:3000，busybox wget 不会回退 → Connection refused
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      mes-gateway:
+        condition: service_healthy
+    networks:
+      - mes-network
+
+  # ==========================================================
+  # 应用层 · 移动端 H5（企业微信内嵌，nginx 静态 + /api /ai 反代）
+  # ==========================================================
+  mes-mobile:
+    build:
+      context: ../mes-mobile
+      dockerfile: Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+    image: virtual-path-mes/mes-mobile:1.0.0
+    container_name: mes-mobile
+    restart: always
+    ports:
+      - "3001:3001"
+    healthcheck:
+      # 用 127.0.0.1 而非 localhost：容器内 localhost 先解析到 ::1，
+      # 而 nginx 只监听 IPv4 0.0.0.0:3001，busybox wget 不会回退 → Connection refused
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      mes-gateway:
+        condition: service_healthy
+    networks:
+      - mes-network
+
+  # ==========================================================
+  # 扩展层 · 视觉缺陷检测（默认不启动）
+  # 启动：deploy/control.ps1 up -Vision
+  # ==========================================================
+  mes-vision-service:
+    profiles: ["vision"]
+    build:
+      context: ../mes-vision-service
+      dockerfile: Dockerfile
+      args:
+        PIP_INDEX: ${PIP_INDEX:-https://pypi.tuna.tsinghua.edu.cn/simple}
+        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cpu}
+    image: virtual-path-mes/mes-vision-service:1.0.0
+    container_name: mes-vision-service
+    restart: always
+    ports:
+      - "8088:8088"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 未配置，请先执行 deploy/control.ps1 init-env}
+      MODELS_DIR: /app/data/models
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+      VISION_MAX_CACHED_MODELS: "2"
+    volumes:
+      - ../data/vision-models:/app/data/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8088/api/v1/health', timeout=3)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - mes-network
+
+volumes:
+  mysql-data:
+    name: virtual-path-mes_mysql-data
+  redis-data:
+    name: virtual-path-mes_redis-data
+  kafka-data:
+    name: virtual-path-mes_kafka-data
+  influxdb-data:
+    name: virtual-path-mes_influxdb-data
+  postgres-data:
+    name: virtual-path-mes_postgres-data
+  # 沿用仓库既有命名，便于与历史手工部署的数据互通
+  milvus-etcd-data:
+    name: milvus-etcd-data
+  milvus-minio-data:
+    name: milvus-minio-data
+  milvus-data:
+    name: milvus-data
+
+networks:
+  mes-network:
+    name: virtual-path-mes_mes-network
+    driver: bridge
