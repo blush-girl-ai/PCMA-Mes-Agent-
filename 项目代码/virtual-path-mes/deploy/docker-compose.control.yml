@@ -53,7 +53,7 @@ services:
       MYSQL_DATABASE: mes_db
       TZ: Asia/Shanghai
     ports:
-      - "3306:3306"
+      - "${MYSQL_HOST_PORT:-3306}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
