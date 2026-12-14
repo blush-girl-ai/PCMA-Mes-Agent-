@@ -183,10 +183,11 @@ async def _node_collect_evidence(state: SpecialistState, kb: Any = None) -> Dict
         query_text = f"{first.get('message') or first.get('content') or ''} {query_text}".strip()
     if kb is not None and query_text:
         try:
-            hits = kb.search(query_text, top_k=3) or []
+            res = kb.search(query_text, top_k=3) or {}
         except Exception as exc:  # 知识库不可用不阻断诊断
             logger.debug("设备诊断知识检索失败：%s", exc)
-            hits = []
+            res = {}
+        hits = (res.get("results") or []) if isinstance(res, dict) else (res or [])
         for h in hits[:3]:
             _add("knowledge",
                  f"手册《{h.get('title', '')}》({h.get('category', '')}"
