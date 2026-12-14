@@ -24,7 +24,19 @@
 USE mes_db;
 
 -- =====================================================
--- 0. 目标工单（在制、剩余量 >= 100 的前 4 张种子工单）
+-- 0. 基线复位：completed_quantity 先回退到 V21 口径（仅 SEED-PCBA-REPORT），
+--    使本脚本可反复重跑刷新日期（每次重跑都基于同样的余量重新分摊）
+-- =====================================================
+UPDATE wo_work_order wo
+  JOIN (SELECT work_order_id, SUM(report_quantity) AS qty
+        FROM wo_work_report
+        WHERE remark = 'SEED-PCBA-REPORT'
+        GROUP BY work_order_id) r ON r.work_order_id = wo.id
+   SET wo.completed_quantity = LEAST(wo.plan_quantity, r.qty)
+ WHERE wo.status = 'IN_PRODUCTION';
+
+-- =====================================================
+-- 0b. 目标工单（在制、剩余量 >= 100 的前 4 张种子工单）
 -- =====================================================
 DROP TEMPORARY TABLE IF EXISTS tmp_top_order;
 CREATE TEMPORARY TABLE tmp_top_order (
