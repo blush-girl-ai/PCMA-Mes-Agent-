@@ -426,6 +426,8 @@ services:
       - "9090:9090"
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      # 移动端 H5（:3001）经自身 nginx 代理时浏览器仍带 Origin，必须进 CORS 白名单，否则网关 403
+      CORS_ALLOWED_ORIGINS: "http://localhost:3000,http://localhost:3001,http://localhost:5173"
       MES_AUTH_URI: http://mes-auth:8081
       MES_WORKORDER_URI: http://mes-workorder:8082
       MES_PROCESS_URI: http://mes-process:8083
