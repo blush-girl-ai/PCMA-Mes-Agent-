@@ -1,5 +1,5 @@
 ﻿<#
-    Virtual Path MES · 控制层脚本（Windows / Docker Desktop）
+    华耳 PCBA MES · 控制层脚本（Windows / Docker Desktop）
 
     用法：
         .\deploy\control.ps1 <命令> [选项]
@@ -156,7 +156,7 @@ function Cmd-InitEnv {
     $minioPwd  = New-Password
     $lines = @(
         '# ============================================================',
-        '# Virtual Path MES 控制层环境变量（由 deploy/control.ps1 init-env 生成）',
+        '# 华耳 PCBA MES 控制层环境变量（由 deploy/control.ps1 init-env 生成）',
         '# ============================================================',
         '',
         '# ---------- 部署必填 ----------',
@@ -310,7 +310,7 @@ function Cmd-Status {
     Write-Info '前端        http://localhost:3000'
     Write-Info 'API 网关    http://localhost:9090   (Knife4j: :808x/doc.html)'
     Write-Info 'AI 服务     http://localhost:8087/docs'
-    Write-Info 'EMQX 控制台 http://localhost:18083  (admin / public)'
+    Write-Info 'EMQX 控制台 http://localhost:18083  (admin / 口令见 .env 的 EMQX_DEFAULT_PASSWORD)'
     Write-Info 'InfluxDB    http://localhost:8086'
     Write-Info 'Milvus      http://localhost:9091'
     Write-Info 'Kafka       localhost:9092（宿主机）  kafka:9092（容器内）'

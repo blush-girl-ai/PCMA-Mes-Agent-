@@ -87,7 +87,7 @@ powershell -File .\deploy\pull-images.ps1
 
 - `.env` 包含全部凭据，已被 `.gitignore` 排除，**永远不要提交**
 - 所有配置项集中在 `.env`，模板见 [`.env.example`](.env.example)
-- 已泄露过的旧默认口令（`123455`、`minioadmin`、`public`）已在代码中彻底移除
+- 旧版本遗留的开发默认口令已在代码中彻底移除，所有敏感项统一从 `.env` 读取
 - 若部署到公网，请重新执行 `init-env` 生成全新口令，并确认中间件数据卷也是新建的（旧卷里的口令不会随 `.env` 更新而改变）
 
 ## 许可与致谢
