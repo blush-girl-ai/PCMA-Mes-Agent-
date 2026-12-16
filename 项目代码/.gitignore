@@ -4,6 +4,6 @@
 **/*.iml
 
 # 本地临时导出
-virtual-path-mes/.tmp_aiarch/
-virtual-path-mes/al_tmp.json
-virtual-path-mes/dev_tmp.json
+huaer-pcba-mes/.tmp_aiarch/
+huaer-pcba-mes/al_tmp.json
+huaer-pcba-mes/dev_tmp.json
