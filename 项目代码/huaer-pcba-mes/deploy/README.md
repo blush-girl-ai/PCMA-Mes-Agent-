@@ -61,7 +61,7 @@ powershell -File .\deploy\pull-images.ps1
 | AI 服务 Swagger | http://localhost:8087/docs | — |
 | Milvus | http://localhost:9091 | — |
 | EMQX 控制台 | http://localhost:18083 | `admin` / `public` |
-| InfluxDB | http://localhost:8086 | `admin` / `mes-influx-123455` |
+| InfluxDB | http://localhost:8086 | `admin` / 见 .env 的 INFLUXDB_ADMIN_PASSWORD |
 | Kafka（宿主机） | `localhost:9094` | PLAINTEXT，无认证 |
 | Kafka（容器内） | `kafka:9092` | PLAINTEXT，无认证 |
 

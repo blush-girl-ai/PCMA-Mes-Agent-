@@ -26,7 +26,7 @@ x-java-env: &java-env
   MYSQL_HOST: mysql
   MYSQL_PORT: "3306"
   MYSQL_USERNAME: root
-  MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123455}
+  MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
   MYSQL_DATABASE: mes_db
   # 与 application.yml 的 ${REDIS_HOST:localhost} 对应（勿用 SPRING_REDIS_HOST）
   REDIS_HOST: redis
@@ -49,7 +49,7 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123455}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
       MYSQL_DATABASE: mes_db
       TZ: Asia/Shanghai
     ports:
@@ -57,7 +57,7 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-123455}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -155,7 +155,7 @@ services:
       - "18083:18083"    # Dashboard 控制台
     environment:
       EMQX_NODE_NAME: mes-emqx@127.0.0.1
-      EMQX_DASHBOARD__DEFAULT_PASSWORD: ${EMQX_DEFAULT_PASSWORD:-public}
+      EMQX_DASHBOARD__DEFAULT_PASSWORD: ${EMQX_DEFAULT_PASSWORD:?EMQX_DEFAULT_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
     healthcheck:
       # EMQX 5.8.3 的 `emqx ctl status` 输出为 "is started"（不是 "is running"）
       test: ["CMD-SHELL", "emqx ctl status | grep -q 'is started'"]
@@ -181,10 +181,10 @@ services:
       DOCKER_INFLUXDB_INIT_MODE: setup
       DOCKER_INFLUXDB_INIT_USERNAME: admin
       # InfluxDB 2.x 要求密码 8-72 位，过短会导致 setup 失败并反复重启
-      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUXDB_ADMIN_PASSWORD:-mes-influx-123455}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUXDB_ADMIN_PASSWORD:?INFLUXDB_ADMIN_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
       DOCKER_INFLUXDB_INIT_ORG: mes
       DOCKER_INFLUXDB_INIT_BUCKET: mes_metrics
-      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUXDB_TOKEN:-mes-dev-only-influx-token-change-me}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUXDB_TOKEN:?INFLUXDB_TOKEN 未配置，请先执行 deploy/control.ps1 init-env}
     healthcheck:
       test: ["CMD-SHELL", "influx ping >/dev/null 2>&1"]
       interval: 10s
@@ -226,8 +226,8 @@ services:
     container_name: mes-milvus-minio
     restart: unless-stopped
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER 未配置，请先执行 deploy/control.ps1 init-env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
     command: minio server /minio_data --console-address ":9001"
     volumes:
       - milvus-minio-data:/minio_data
@@ -399,14 +399,14 @@ services:
       # 只有在确实不部署 Kafka 时才需要显式置为 false。
       SPRING_KAFKA_LISTENER_AUTO_STARTUP: ${KAFKA_LISTENER_AUTO_STARTUP:-true}
       INFLUXDB_URL: http://influxdb:8086
-      INFLUXDB_TOKEN: ${INFLUXDB_TOKEN:-mes-dev-only-influx-token-change-me}
+      INFLUXDB_TOKEN: ${INFLUXDB_TOKEN:?INFLUXDB_TOKEN 未配置，请先执行 deploy/control.ps1 init-env}
       INFLUXDB_ORG: mes
       INFLUXDB_BUCKET: mes_metrics
       # MQTT 设备下行指令：容器内不能是 localhost，走 emqx 服务名
       MQTT_HOST: emqx
       MQTT_PORT: "1883"
       MQTT_USERNAME: admin
-      MQTT_PASSWORD: ${EMQX_DEFAULT_PASSWORD:-public}
+      MQTT_PASSWORD: ${EMQX_DEFAULT_PASSWORD:?EMQX_DEFAULT_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
     depends_on:
       mysql:
         condition: service_healthy
@@ -462,7 +462,7 @@ services:
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"
       MYSQL_USERNAME: root
-      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123455}
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
       MYSQL_DATABASE: mes_db
       REDIS_HOST: redis
       REDIS_PORT: "6379"
@@ -487,7 +487,7 @@ services:
       MILVUS_URI: http://milvus:19530
       # InfluxDB 时序（query_iot_timeseries 工具读 device_telemetry，与 Java TelemetryService 同 bucket）
       INFLUXDB_URL: http://influxdb:8086
-      INFLUXDB_TOKEN: ${INFLUXDB_TOKEN:-}
+      INFLUXDB_TOKEN: ${INFLUXDB_TOKEN:?INFLUXDB_TOKEN 未配置，请先执行 deploy/control.ps1 init-env}
       INFLUXDB_ORG: mes
       INFLUXDB_BUCKET: mes_metrics
       KB_DATA_DIR: /app/data

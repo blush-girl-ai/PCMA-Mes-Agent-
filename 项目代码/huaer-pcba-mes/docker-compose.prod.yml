@@ -20,11 +20,11 @@ services:
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       MYSQL_USERNAME: root
-      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123455}
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
       MYSQL_DATABASE: mes_db
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 未配置，请先执行 deploy/control.ps1 init-env}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       # 知识库向量库：容器内走 compose 的 milvus 服务名；连不上自动退 Milvus Lite
       MILVUS_URI: http://milvus:19530
@@ -69,7 +69,7 @@ services:
     ports:
       - "8088:8088"
     environment:
-      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 未配置，请先执行 deploy/control.ps1 init-env}
       MODELS_DIR: /app/data/models
       # 国内离线构建/首次训练需要镜像站；已在构建阶段预下载 backbone 权重
       HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}

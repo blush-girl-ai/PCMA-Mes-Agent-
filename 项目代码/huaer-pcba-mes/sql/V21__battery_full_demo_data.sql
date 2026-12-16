@@ -48,7 +48,7 @@
 --   4) 可安全重复执行
 --
 -- 依赖：init.sql + V2~V13 + V16~V20
--- 用法：mysql -u root -p123455 --default-character-set=utf8mb4 mes_db < sql/V21__battery_full_demo_data.sql
+-- 用法：mysql -u root -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 mes_db < sql/V21__battery_full_demo_data.sql
 -- ============================================
 
 USE mes_db;

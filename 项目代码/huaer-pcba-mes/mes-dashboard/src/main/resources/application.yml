@@ -22,7 +22,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/mes_db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: ${MYSQL_USERNAME:root}
-    password: ${MYSQL_PASSWORD:123455}
+    password: ${MYSQL_PASSWORD}
     druid:
       initial-size: 5
       min-idle: 5
@@ -80,7 +80,7 @@ mqtt:
   enabled: ${MQTT_ENABLED:true}
   broker-url: ${MQTT_BROKER_URL:tcp://${MQTT_HOST:localhost}:${MQTT_PORT:1883}}
   username: ${MQTT_USERNAME:admin}
-  password: ${MQTT_PASSWORD:public}
+  password: ${MQTT_PASSWORD}
   client-id-prefix: ${MQTT_CLIENT_ID_PREFIX:mes-dashboard}
 
 knife4j:

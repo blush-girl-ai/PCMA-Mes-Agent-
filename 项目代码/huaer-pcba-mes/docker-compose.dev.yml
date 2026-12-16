@@ -10,11 +10,11 @@ x-common-env: &common-env
   MYSQL_HOST: mysql
   MYSQL_PORT: 3306
   MYSQL_USERNAME: root
-  MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123455}
+  MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
   # 与 application.yml 的 ${REDIS_HOST:localhost} 对应（勿用 SPRING_REDIS_HOST）
   REDIS_HOST: redis
   REDIS_PORT: 6379
-  JWT_SECRET: ${JWT_SECRET:-MesDevOnlyJwtSecret-ChangeMe-InProd-2026}
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 未配置，请先执行 deploy/control.ps1 init-env}
 
 services:
   influxdb:
@@ -28,11 +28,11 @@ services:
       DOCKER_INFLUXDB_INIT_USERNAME: admin
       # 注意：InfluxDB 2.x 要求密码长度 8-72 位，默认值过短（6 位）会导致
       # 容器 setup 失败并反复重启（400 Bad Request: passwords must be between 8 and 72 characters long）
-      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUXDB_ADMIN_PASSWORD:-mes-influx-123455}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUXDB_ADMIN_PASSWORD:?INFLUXDB_ADMIN_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
       DOCKER_INFLUXDB_INIT_ORG: mes
       DOCKER_INFLUXDB_INIT_BUCKET: mes_metrics
       # 固定 token，与 mes-dashboard 的 INFLUXDB_TOKEN 保持一致（容器重建后不变）
-      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUXDB_TOKEN:-mes-dev-only-influx-token-change-me}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUXDB_TOKEN:?INFLUXDB_TOKEN 未配置，请先执行 deploy/control.ps1 init-env}
     healthcheck:
       test: ["CMD-SHELL", "influx ping >/dev/null 2>&1"]
       interval: 10s
@@ -80,7 +80,7 @@ services:
       MES_DASHBOARD_WS_URI: ws://mes-dashboard:8085
       MES_AI_URI: http://mes-ai-service:8087
       MES_VISION_URI: http://mes-vision-service:8088
-      JWT_SECRET: ${JWT_SECRET:-MesDevOnlyJwtSecret-ChangeMe-InProd-2026}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 未配置，请先执行 deploy/control.ps1 init-env}
     depends_on:
       mes-auth:
         condition: service_started
@@ -154,7 +154,7 @@ services:
       # 与 application.yml 的 ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092} 对应
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       INFLUXDB_URL: http://influxdb:8086
-      INFLUXDB_TOKEN: ${INFLUXDB_TOKEN:-mes-dev-only-influx-token-change-me}
+      INFLUXDB_TOKEN: ${INFLUXDB_TOKEN:?INFLUXDB_TOKEN 未配置，请先执行 deploy/control.ps1 init-env}
     depends_on:
       mysql:
         condition: service_healthy
@@ -200,8 +200,8 @@ services:
     restart: unless-stopped
     environment:
       # 新版 MinIO 已弃用 MINIO_ACCESS_KEY/SECRET_KEY，只认 ROOT 变量
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER 未配置，请先执行 deploy/control.ps1 init-env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
     command: minio server /minio_data --console-address ":9001"
     volumes:
       - milvus-minio-data:/minio_data

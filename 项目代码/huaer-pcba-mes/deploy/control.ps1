@@ -148,6 +148,12 @@ function Cmd-InitEnv {
     }
 
     $secret = New-Secret
+    $mysqlPwd  = New-Password
+    $influxPwd = New-Password
+    $influxTok = New-Secret
+    $emqxPwd   = New-Password
+    $minioUser = "mes" + (New-Password -Length 10).ToLower()
+    $minioPwd  = New-Password
     $lines = @(
         '# ============================================================',
         '# Virtual Path MES 控制层环境变量（由 deploy/control.ps1 init-env 生成）',
@@ -161,12 +167,12 @@ function Cmd-InitEnv {
         'DEEPSEEK_API_KEY=',
         '',
         '# ---------- 中间件 ----------',
-        'MYSQL_ROOT_PASSWORD=123455',
-        'INFLUXDB_ADMIN_PASSWORD=mes-influx-123455',
-        'INFLUXDB_TOKEN=mes-dev-only-influx-token-change-me',
-        'EMQX_DEFAULT_PASSWORD=public',
-        'MINIO_ROOT_USER=minioadmin',
-        'MINIO_ROOT_PASSWORD=minioadmin',
+        "MYSQL_ROOT_PASSWORD=$mysqlPwd",
+        "INFLUXDB_ADMIN_PASSWORD=$influxPwd",
+        "INFLUXDB_TOKEN=$influxTok",
+        "EMQX_DEFAULT_PASSWORD=$emqxPwd",
+        "MINIO_ROOT_USER=$minioUser",
+        "MINIO_ROOT_PASSWORD=$minioPwd",
         '',
         '# ---------- 构建源（国内加速）----------',
         'PIP_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple',
@@ -184,6 +190,15 @@ function New-Secret {
     $bytes = New-Object byte[] 48
     [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     return [Convert]::ToBase64String($bytes).Replace('+', '-').Replace('/', '_').TrimEnd('=')
+}
+
+# 生成指定长度的随机口令（仅字母数字，避免 shell / .env 转义问题）
+function New-Password {
+    param([int]$Length = 24)
+    $chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    $bytes = New-Object byte[] $Length
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    return (-join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] }))
 }
 
 function Cmd-Up {

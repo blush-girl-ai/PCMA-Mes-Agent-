@@ -34,7 +34,7 @@ wait_for_health() {
 }
 
 echo "==> 初始化数据库 schema"
-mysql -h 127.0.0.1 -P 3306 -uroot -p123455 --default-character-set=utf8mb4 mes_db < sql/init.sql
+mysql -h 127.0.0.1 -P 3306 -uroot -p"${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD 未设置}" --default-character-set=utf8mb4 mes_db < sql/init.sql
 
 for svc in "${SERVICES[@]}"; do
   name=${svc%%:*}

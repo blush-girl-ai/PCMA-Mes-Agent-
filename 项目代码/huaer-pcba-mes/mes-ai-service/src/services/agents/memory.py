@@ -42,7 +42,7 @@ DB_CONFIG = {
     "host": os.getenv("MYSQL_HOST", _cfg.get("host", "localhost")),
     "port": int(os.getenv("MYSQL_PORT", _cfg.get("port", 3306))),
     "user": os.getenv("MYSQL_USERNAME", _cfg.get("username", "root")),
-    "password": os.getenv("MYSQL_PASSWORD", _cfg.get("password", "123455")),
+    "password": os.getenv("MYSQL_PASSWORD", _cfg.get("password", "")),
     "database": os.getenv("MYSQL_DATABASE", _cfg.get("database", "mes_db")),
     "charset": "utf8mb4",
     "cursorclass": pymysql.cursors.DictCursor,

@@ -4,7 +4,7 @@ services:
     container_name: mes-mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123455}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD 未配置，请先执行 deploy/control.ps1 init-env}
       MYSQL_DATABASE: mes_db
     ports:
       - "3306:3306"

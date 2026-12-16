@@ -64,7 +64,7 @@ def _db_config() -> Dict[str, Any]:
         "host": os.getenv("MYSQL_HOST", cfg.get("host", "localhost")),
         "port": int(os.getenv("MYSQL_PORT", cfg.get("port", 3306))),
         "user": os.getenv("MYSQL_USERNAME", cfg.get("username", "root")),
-        "password": os.getenv("MYSQL_PASSWORD", cfg.get("password", "123455")),
+        "password": os.getenv("MYSQL_PASSWORD", cfg.get("password", "")),
         "database": os.getenv("MYSQL_DATABASE", cfg.get("database", "mes_db")),
         "charset": "utf8mb4",
         "cursorclass": pymysql.cursors.DictCursor,
