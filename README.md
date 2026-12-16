@@ -40,7 +40,3 @@ cd 项目代码\huaer-pcba-mes
 仓库内**不含任何凭据**。所有口令通过 `deploy/control.ps1 init-env` 随机生成后写入
 `.env`（已被 `.gitignore` 排除）。缺少 `.env` 时 compose 会直接报错，不会回落到默认弱口令。
 
-## 许可
-
-基于 [Virtual Path MES](https://github.com/Virtual-Path/virtual-path-mes)（MIT License）二次开发，
-原始许可见 [LICENSE](项目代码/huaer-pcba-mes/LICENSE)。
